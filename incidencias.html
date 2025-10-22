@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestión de Incidencias TIC </title>
+    <style>
+        /* MODIFICACIÓN INICIO: Estilos para limitar el desplazamiento a la ventana */
+        html { height: 100%; }
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 0; 
+            height: 100%;
+            overflow: hidden; 
+            background-color: #E9EFF4; /* 🎨 Fondo Exterior (Gris Azulado Claro) */
+            padding: 20px; 
+            box-sizing: border-box; 
+        } 
+        .container { 
+            max-width: 1500px; 
+            margin: 0 auto; 
+            background: #F4F8FB; /* 🎨 Fondo de la Ventana de la App (Gris Azulado Muy Claro) */
+            padding: 20px; 
+            border-radius: 8px; 
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); 
+            
+            /* NEW FLEXBOX STYLES */
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+        } 
+        /* Contenedor que hará scroll */
+        #table-scroll-area {
+            flex-grow: 1;
+            overflow-y: auto;
+            margin-top: 15px;
+        }
+        /* MODIFICACIÓN FIN */
+
+        h1 { 
+            color: #1D5D9B; /* 🎨 Color del Título (Azul Profundo) */
+            border-bottom: 2px solid #eee; 
+            padding-bottom: 10px; 
+        }
+        .filters, .buttons { margin-bottom: 20px; display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        .filters label { font-weight: bold; }
+        
+        /* 🚀 NUEVO ESTILO PARA EL FILTRO DE CHECKBOXES */
+        .filter-checkbox-group {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        .filter-checkbox-group label {
+            font-weight: normal; /* Sobrescribir el bold general de .filters label */
+        }
+        .filter-checkbox-group input[type="checkbox"] {
+            margin-right: 5px;
+            margin-left: 0;
+            vertical-align: middle;
+        }
+        /* FIN CHECKBOXES */
+
+        table { width: 100%; border-collapse: collapse; /* margin-top: 15px; */ font-size: 0.7em; }
+        th, td { padding: 10px; border: 1px solid #ddd; text-align: left; }
+        th { 
+            background-color: #1D5D9B; 
+            color: white; 
+            position: sticky; 
+            top: 0;          
+            z-index: 10;     
+        }
+
+        .estado-ABIERTA { background-color: #ffcccc; }
+        .estado-EN-PROGRESO { background-color: #ffffcc; }
+        .estado-CERRADA { background-color: #ccffcc; }
+        .acciones button { margin-right: 5px; padding: 5px 10px; cursor: pointer; border-radius: 4px; border: none; }
+        .acciones .modificar { background-color: #28a745; color: white; }
+        .acciones .eliminar { background-color: #dc3545; color: white; }
+        .acciones .mantenimiento { background-color: #ffc107; color: black; }
+        .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.4); }
+        /* Aumentar ancho del modal principal */
+        .modal-content { background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 650px; border-radius: 8px; }
+        .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .modal-content label { display: block; margin-top: 10px; font-weight: bold; }
+        .modal-content input, .modal-content select, .modal-content textarea { width: 100%; padding: 8px; margin-top: 5px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        .modal-content textarea { resize: vertical; }
+        .modal-buttons { margin-top: 20px; text-align: right; }
+        /* Simplificar Botones de Modificar Modal */
+        #modificarModal .modal-buttons {
+            display: flex;
+            justify-content: flex-end; /* Alinear a la derecha */
+            gap: 10px;
+        }
+        /* Botón de Procedimientos (Nuevo) */
+        #btnVerProcedimientos {
+            background-color: #007bff; /* Azul */
+            color: white;
+            font-weight: bold;
+        }
+        .modal-buttons button { padding: 10px 15px; cursor: pointer; border: none; border-radius: 4px; }
+        #historial { margin-top: 20px; padding: 10px; border: 1px solid #ddd; background-color: #f9f9f9; max-height: 200px; overflow-y: auto; white-space: pre-wrap; font-size: 0.9em; }
+        #modalDatosIniciales { font-weight: normal; margin-bottom: 10px; border-bottom: 1px dotted #ccc; padding-bottom: 5px; }
+        #mantenimientoContent { display: flex; gap: 20px; flex-wrap: wrap; }
+        .catalog-panel { flex: 1; min-width: 250px; border: 1px solid #eee; padding: 10px; border-radius: 4px; }
+        /* Ajuste de ancho para Mantenimiento */
+        #mantenimientoModal .modal-content { max-width: 1100px; } 
+        .catalog-panel h4 { margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 5px; }
+        .catalog-list { max-height: 150px; overflow-y: auto; margin-bottom: 10px; }
+        .catalog-item { display: flex; align-items: center; padding: 5px; border-bottom: 1px dotted #ccc; }
+        .catalog-item input[type="text"] { flex-grow: 1; margin: 0; padding: 4px; border: 1px solid #ddd; border-radius: 3px; }
+        .catalog-item button { margin-left: 5px; padding: 4px 8px; cursor: pointer; border-radius: 3px; }
+        .catalog-item .btn-delete { background: none; border: none; color: #dc3545; font-weight: bold; padding: 4px 5px; }
+        .catalog-add { display: flex; gap: 5px; margin-top: 10px; }
+        .catalog-add input { flex-grow: 1; }
+        .catalog-add button { padding: 8px 10px; background-color: #007bff; color: white; border-radius: 4px; border: none; }
+		.acciones button:disabled {
+            background-color: #ccc !important;
+            color: #666 !important;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        
+        /* 🚀 ESTILO DEL BOTÓN DE EDICIÓN CERRADAS ACTIVO */
+        #btnToggleModificarCerradas.active {
+            background-color: #dc3545 !important; 
+            color: white !important;
+            font-weight: bold;
+        }
+        
+        /* 🚀 ESTILO PARA EL MODAL DE PROCEDIMIENTOS */
+        #procedimientosModal .modal-content { max-width: 800px; }
+        #procedimientosContent { display: flex; gap: 20px; height: 400px; }
+        #procedimientosList { flex: 0 0 250px; border-right: 1px solid #eee; overflow-y: auto; padding-right: 10px; }
+        #procedimientosList ul { list-style: none; padding: 0; margin: 0; }
+        #procedimientosList li { padding: 8px 10px; cursor: pointer; border-bottom: 1px dotted #ddd; background-color: #f9f9f9; margin-bottom: 5px; border-radius: 4px;}
+        #procedimientosList li:hover, #procedimientosList li.selected { background-color: #e6f2ff; font-weight: bold; color: #1D5D9B; }
+        /* 🚨 CAMBIO CLAVE: Quitamos 'white-space: pre-wrap' para permitir HTML */
+        #procedimientoViewer { flex-grow: 1; padding: 10px; background-color: #fff; border: 1px solid #ddd; border-radius: 4px; overflow-y: auto; }
+        #procedimientoViewer h4 { margin-top: 0; color: #1D5D9B; }
+        .catalog-panel-procedimientos { flex: 2; min-width: 450px; border: 1px solid #eee; padding: 10px; border-radius: 4px; }
+        
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Gestión de Incidencias TIC </h1>
+
+    <div class="buttons">
+        <button id="btnNuevaIncidencia">Nueva Incidencia</button>
+        <button id="btnMantenimientoCatalogos" class="mantenimiento">Mantenimiento de Catálogos</button>
+        <button id="btnProcedimientos" class="mantenimiento">Repositorio de Procedimientos</button> 
+		<button id="btnExportImport" class="mantenimiento">Exportar / Importar</button>
+		<button id="btnImprimir" class="mantenimiento">Imprimir Listado</button>
+        <button id="btnToggleModificarCerradas" class="mantenimiento">Habilitar Edición de Cerradas</button>
+
+
+<div id="exportImportModal" class="modal">
+    <div class="modal-content" style="max-width: 500px;">
+        <span class="close" onclick="document.getElementById('exportImportModal').style.display='none'">&times;</span>
+        <h2>Exportar / Importar Datos</h2>
+        <div style="margin-top: 15px;">
+            <h4>Exportar</h4>
+            <button onclick="exportData('gestor_incidencias_v1', 'incidencias.json')">Exportar Incidencias</button>
+            <button onclick="exportData('gestor_catalogos_v1', 'catalogos.json')">Exportar Catálogos</button>
+        </div>
+        <div style="margin-top: 20px;">
+            <h4>Importar</h4>
+            <button onclick="importData()">Importar Archivo JSON</button>
+            <p style="font-size:0.8em;color:#555;">El archivo debe contener las claves 'gestor_incidencias_v1' y/o 'gestor_catalogos_v1'</p>
+        </div>
+        <div class="modal-buttons" style="margin-top: 20px;">
+            <button type="button" onclick="document.getElementById('exportImportModal').style.display='none'">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+    </div>
+
+    <div class="filters">
+        <label for="filterTienda">Tienda:</label>
+        <select id="filterTienda"></select>
+        <label for="filterUsuario">Usuario:</label>
+        <select id="filterUsuario"></select>
+        <label for="filterTipo">Tipo:</label>
+        <select id="filterTipo"></select>
+        <label>Estado:</label>
+        <div id="filterEstadoCheckboxes" class="filter-checkbox-group"></div>
+    </div>
+    
+    <div id="table-scroll-area">
+        <table id="incidenciasTable">
+            <thead>
+                <tr> <th>Nº Incidencia</th><th>Tienda</th><th>Usuario</th><th>Tipo</th><th>Asunto</th><th>Descripción</th><th>Estado</th><th>Fecha Modificación</th><th>Acciones</th></tr>
+            </thead>
+            <tbody>
+                </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="nuevaModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="document.getElementById('nuevaModal').style.display='none'">&times;</span>
+        <h2>Crear Nueva Incidencia</h2>
+        <form id="nuevaForm">
+            <label for="nuevaTienda">Tienda:</label>
+            <select id="nuevaTienda" required></select>
+            <label for="nuevaTipo">Tipo:</label>
+            <select id="nuevaTipo" required></select>
+            <label for="nuevaUsuario">Usuario Asignado (Inicial):</label>
+            <select id="nuevaUsuario" required></select>
+            <label for="nuevaAsunto">Asunto (Breve Descripción):</label>
+            <input type="text" id="nuevaAsunto" required>
+            <label for="nuevaDescripcion">Descripción del Problema:</label>
+            <textarea id="nuevaDescripcion" rows="5" required></textarea>
+            <div class="modal-buttons">
+                <button type="button" onclick="document.getElementById('nuevaModal').style.display='none'">Cancelar</button>
+                <button type="submit">Crear Incidencia</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="modificarModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="document.getElementById('modificarModal').style.display='none'">&times;</span>
+        <h2>Modificar Incidencia</h2>
+        <div id="modalDatosIniciales"></div>
+        <form id="modificarForm">
+            <input type="hidden" id="modalIndex">
+            
+            <label for="modalTienda">Tienda:</label>
+            <select id="modalTienda"></select>
+            <label for="modalTipo">Tipo:</label>
+            <select id="modalTipo"></select>
+
+            <label for="modalEstado">Estado:</label>
+            <select id="modalEstado"></select>
+            <label for="modalUsuario">Usuario Asignado:</label>
+            <select id="modalUsuario"></select>
+            <label for="modalAsunto">Asunto (Breve Descripción):</label>
+            <input type="text" id="modalAsunto">
+            <label for="modalDescripcion">Descripción:</label>
+            <textarea id="modalDescripcion" rows="5"></textarea>
+            
+            <div class="modal-buttons">
+                <button type="button" onclick="document.getElementById('modificarModal').style.display='none'">Cancelar</button>
+                <button type="submit">Guardar Cambios</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="mantenimientoModal" class="modal">
+    <div class="modal-content" style="max-width: 1100px;">
+        <span class="close" onclick="document.getElementById('mantenimientoModal').style.display='none'">&times;</span>
+        <h2>Mantenimiento de Catálogos</h2>
+        <p>Añade nuevos elementos, modifica los existentes o elimínalos.</p>
+        <div id="mantenimientoContent" style="display: flex; gap: 20px; flex-wrap: wrap;"></div>
+        <div class="modal-buttons">
+            <button type="button" onclick="document.getElementById('mantenimientoModal').style.display='none'">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<div id="procedimientosModal" class="modal">
+    <div class="modal-content" style="max-width: 800px;">
+        <span class="close" onclick="document.getElementById('procedimientosModal').style.display='none'">&times;</span>
+        <h2>Procedimientos y Guías de Solución</h2>
+        <div id="procedimientosContent">
+            <div id="procedimientosList">
+                <p>Cargando lista...</p>
+            </div>
+            <div id="procedimientoViewer">
+                <h4>Seleccione un procedimiento de la lista.</h4>
+                <p>Aquí se mostrará el contenido detallado de la guía de solución. **Ahora soporta contenido HTML, imágenes y enlaces**.</p>
+            </div>
+        </div>
+        <div class="modal-buttons" style="margin-top: 20px;">
+            <button onclick="document.getElementById('procedimientosModal').style.display='none'">Cerrar</button>
+        </div>
+    </div>
+</div>
+<div id="contextMenu" style="
+    position:absolute;
+    display:none;
+    background:white;
+    border:1px solid #ccc;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    z-index:1000;
+    border-radius:4px;
+">
+    <ul style="list-style:none; margin:0; padding:5px 0;">
+        <li id="verHistorial" style="padding:5px 20px; cursor:pointer;">Ver Historial</li>
+    </ul>
+</div>
+
+<div id="historialModal" class="modal">
+    <div class="modal-content" style="max-width:600px;">
+        <span class="close" onclick="document.getElementById('historialModal').style.display='none'">&times;</span>
+        <h2>Historial de Incidencia</h2>
+        <pre id="historialContenido" style="white-space: pre-wrap; max-height:400px; overflow-y:auto; padding:10px; border:1px solid #ddd; background:#f9f9f9;"></pre>
+        <div class="modal-buttons">
+            <button onclick="document.getElementById('historialModal').style.display='none'">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+
+<script>
+    // ===================================================================================
+    // 1. VARIABLES GLOBALES Y DATOS INICIALES
+    // ===================================================================================
+    let INCIDENCIAS = [];
+    let TIENDAS = [];
+    let USUARIOS = [];
+    let TIPOS = [];
+    let ESTADOS = [];
+    let INCIDENCIAS_FILTRADAS = []; 
+    // 🚀 NUEVO CATÁLOGO DE PROCEDIMIENTOS
+    let PROCEDIMIENTOS = [];
+    
+    // 🚩 VARIABLES DE CONTROL MAESTRO
+    const MASTER_KEY = '1712';
+    let CAN_MODIFY_CERRADAS = false; 
+
+// ----------------------
+// Helpers para catálogos
+// ----------------------
+function getCatalog(name) {
+    if (name === 'TIENDAS') return TIENDAS;
+    if (name === 'USUARIOS') return USUARIOS;
+    if (name === 'TIPOS') return TIPOS;
+    if (name === 'ESTADOS') return ESTADOS;
+    if (name === 'PROCEDIMIENTOS') return PROCEDIMIENTOS; // 🚀 NUEVO
+    return [];
+}
+function setCatalog(name, newArr) {
+    if (name === 'TIENDAS') TIENDAS = newArr;
+    else if (name === 'USUARIOS') USUARIOS = newArr;
+    else if (name === 'TIPOS') TIPOS = newArr;
+    else if (name === 'ESTADOS') ESTADOS = newArr;
+    else if (name === 'PROCEDIMIENTOS') PROCEDIMIENTOS = newArr; // 🚀 NUEVO
+}
+
+
+    // Bandera para saber si podemos usar el almacenamiento local
+    let storageDisponible = false;
+
+    // Datos por defecto si no hay nada guardado
+    const INITIAL_TIENDAS = ["CENTRAL LPA","CENTRAL TFE","CANDELARIA","FUERTEVENTURA","GALDAR","GALDAR HOGAR","GÜIMAR","ICOD","LA BALLENA","LA BALLENA HOGAR","LA CUESTA","LA LAGUNA","LA PALMA","LAS TERRAZAS","LOS CRISTIANOS","LOS      LLANOS","MESA Y LÓPEZ","OROTAVA HOGAR","OROTAVA MODA","PUERTO DE LA CRUZ","RAMBLA","REALEJOS","SAN ISIDRO","TACO","TACORONTE","TELDE","TROMPO","VECINDARIO","VECINDARIO HOGAR"];
+    const INITIAL_USUARIOS = ["FLORO", "SANTIAGO"];
+    const INITIAL_TIPOS = ["HARDWARE", "SOFTWARE", "COMUNICACIONES","OFIMATICA"];
+    const INITIAL_ESTADOS = ["ABIERTA", "EN PROGRESO", "CERRADA"];
+    // 🚀 DATOS INICIALES PARA PROCEDIMIENTOS
+    const INITIAL_PROCEDIMIENTOS = [
+        // 🚨 EJEMPLO CON FORMATO HTML
+        { nombre: "Reset Router Tienda", contenido: "<h4>Pasos para el reseteo:</h4><ol><li>Desconectar el cable de alimentación.</li><li>Esperar <b>10 segundos</b>.</li><li>Volver a conectar.</li><li>Comprobar conectividad.</li></ol>" },
+        { nombre: "Fallo de Impresión TPV", contenido: "1. Verificar que la impresora tenga papel. 2. Reiniciar el servicio de cola de impresión (spooler) en el PC. 3. Si persiste, reinstalar driver." },
+        // 🚨 EJEMPLO CON ENLACE
+        { nombre: "Documentación de Red", contenido: "Accede al mapa de red <a href='https://ejemplo.com/mapa.pdf' target='_blank'>aquí</a>." }
+    ];
+
+
+    
+    // Claves únicas para el almacenamiento
+    const STORAGE_KEY_INCIDENCIAS = 'gestor_incidencias_v1';
+    const STORAGE_KEY_CATALOGOS = 'gestor_catalogos_v1';
+
+    // ===================================================================================
+    // 2. LÓGICA DE ARRANQUE DE LA APLICACIÓN
+    // ===================================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+        console.log("✅ DOM cargado. Iniciando aplicación...");
+        
+        // Función principal que pone todo en marcha
+        inicializarAplicacion();
+
+        console.log("🚀 Aplicación inicializada. Conectando eventos...");
+        conectarEventos();
+        console.log("👍 Eventos conectados. La aplicación está lista.");
+    });
+
+    function inicializarAplicacion() {
+        comprobarStorage();
+        cargarCatalogos();
+        guardarCatalogos();
+        cargarIncidencias();
+        
+        // Una vez cargados los datos, dibujamos la interfaz
+        cargarOpcionesFiltro();
+        aplicarFiltros(); // Esto llama a renderizarTabla
+        // Inicializar el estado del botón
+        updateToggleModificarCerradasButton();
+    }
+
+    // ===================================================================================
+    // 3. PERSISTENCIA DE DATOS (GUARDADO Y CARGA)
+    // ===================================================================================
+
+    // Comprueba si localStorage está activo y disponible
+    function comprobarStorage() {
+        try {
+            localStorage.setItem('test', 'test');
+            localStorage.removeItem('test');
+            storageDisponible = true;
+            console.log("💽 LocalStorage está disponible.");
+        } catch (e) {
+            storageDisponible = false;
+            console.warn("⚠️ LocalStorage no está disponible. Los datos no se guardarán entre sesiones.");
+        }
+    }
+
+    function guardarDatos() {
+        if (!storageDisponible) return;
+        try {
+            localStorage.setItem(STORAGE_KEY_INCIDENCIAS, JSON.stringify(INCIDENCIAS));
+        } catch (e) {
+            console.error("Error al guardar incidencias:", e);
+        }
+    }
+    
+    function guardarCatalogos() {
+        if (!storageDisponible) return;
+        try {
+            const catalogos = { TIENDAS, USUARIOS, TIPOS, ESTADOS, PROCEDIMIENTOS }; // 🚀 PROCEDIMIENTOS añadido
+            localStorage.setItem(STORAGE_KEY_CATALOGOS, JSON.stringify(catalogos));
+        } catch (e) {
+            console.error("Error al guardar catálogos:", e);
+        }
+    }
+
+    function cargarCatalogos() {
+        const datosGuardados = storageDisponible ? localStorage.getItem(STORAGE_KEY_CATALOGOS) : null;
+        if (datosGuardados) {
+            try {
+                const data = JSON.parse(datosGuardados);
+                TIENDAS = Array.isArray(data.TIENDAS) ? data.TIENDAS : [...INITIAL_TIENDAS];
+                USUARIOS = Array.isArray(data.USUARIOS) ? data.USUARIOS : [...INITIAL_USUARIOS];
+                TIPOS = Array.isArray(data.TIPOS) ? data.TIPOS : [...INITIAL_TIPOS];
+                ESTADOS = Array.isArray(data.ESTADOS) ? data.ESTADOS : [...INITIAL_ESTADOS];
+                // 🚀 CARGA DE PROCEDIMIENTOS
+                PROCEDIMIENTOS = Array.isArray(data.PROCEDIMIENTOS) ? data.PROCEDIMIENTOS : [...INITIAL_PROCEDIMIENTOS]; 
+                console.log("📚 Catálogos cargados desde LocalStorage.");
+                return;
+            } catch (e) {
+                console.error("Error al parsear catálogos guardados. Usando datos por defecto.", e);
+            }
+        }
+        // Si no hay datos guardados o hubo un error, usamos los iniciales
+        TIENDAS = [...INITIAL_TIENDAS];
+        USUARIOS = [...INITIAL_USUARIOS];
+        TIPOS = [...INITIAL_TIPOS];
+        ESTADOS = [...INITIAL_ESTADOS];
+        PROCEDIMIENTOS = [...INITIAL_PROCEDIMIENTOS]; // 🚀 PROCEDIMIENTOS inicializados
+        console.log("📦 Catálogos inicializados con datos por defecto.");
+    }
+    
+    function cargarIncidencias() {
+        const datosGuardados = storageDisponible ? localStorage.getItem(STORAGE_KEY_INCIDENCIAS) : null;
+        if (datosGuardados) {
+            try {
+                INCIDENCIAS = JSON.parse(datosGuardados);
+                   console.log("📄 Incidencias cargadas desde LocalStorage.");
+                INCIDENCIAS.forEach(inc => {
+                    if (typeof inc.asunto === 'undefined') {
+                        inc.asunto = inc.descripcion ? inc.descripcion.substring(0, 25) + (inc.descripcion.length > 25 ? '...' : '') : 'Sin asunto';
+                    }
+                });
+
+                if (INCIDENCIAS.length > 0) return;
+            } catch (e) {
+                console.error("Error al parsear incidencias guardadas. Creando datos por defecto.", e);
+            }
+        }
+        
+        // Si no hay incidencias, creamos algunas de ejemplo
+        INCIDENCIAS = [
+            crearIncidencia(TIENDAS[0], USUARIOS[0], TIPOS[0], "Monitor apagado", "El monitor principal no enciende."),
+            crearIncidencia(TIENDAS[1], USUARIOS[1], TIPOS[1], "Error de impresión en ventas", "El software de ventas da un error al imprimir el ticket de caja."),
+            crearIncidencia(TIENDAS[2], USUARIOS[1], TIPOS[2], "Conexión a internet inestable", "La conexión a internet es muy lenta y se cae continuamente en caja 3.")
+        ];
+        // Modificamos los estados para el ejemplo
+        if (ESTADOS.length >= 2) INCIDENCIAS[1].estado = ESTADOS[1];
+        if (ESTADOS.length >= 3) INCIDENCIAS[2].estado = ESTADOS[2];
+        
+        console.log("💡 Creadas incidencias de ejemplo.");
+        guardarDatos();
+    }
+
+    // ===================================================================================
+    // 4. FUNCIONES DE UTILIDAD (CREAR INCIDENCIAS, REGISTRAR CAMBIOS)
+    // ===================================================================================
+ function crearIncidencia(tienda, usuario, tipo, asunto, descripcion) {
+    const now = new Date();
+    const nowStr = now.toLocaleString();
+    const estadoInicial = ESTADOS[0] || "Abierta";
+
+    const year = now.getFullYear();
+    let maxNum = 0;
+    
+    INCIDENCIAS.forEach(inc => {
+        if (inc.numIncidencia && inc.numIncidencia.length > 4) {
+            const n = parseInt(inc.numIncidencia.slice(0, 4), 10);
+            if (!isNaN(n) && n > maxNum) maxNum = n;
+        }
+    });
+
+    const num = String(maxNum + 1).padStart(4, '0');
+    const numIncidencia = `${num}${year}`; // E.g., 00012024
+
+    return {
+        id: Date.now() + Math.random(),
+        numIncidencia,      
+        tienda,
+        usuario,
+        tipo,
+        asunto: asunto || 'Sin Asunto', 
+        descripcion: descripcion,
+        estado: estadoInicial,
+        fechaCreacion: nowStr,
+        fechaModificacion: nowStr,
+        historial: [{ fecha: nowStr, accion: "CREACIÓN", detalles: `Asignado a ${usuario}` }]
+    };
+}
+
+
+    function registrarCambio(incidencia, campo, valorAnterior, valorNuevo) {
+        if (String(valorAnterior) !== String(valorNuevo)) {
+            incidencia.historial.push({
+                fecha: new Date().toLocaleString(),
+                accion: `MODIFICACIÓN`,
+                detalles: `${campo} cambió de '${valorAnterior}' a '${valorNuevo}'`
+            });
+        }
+    }
+    
+    // 🚀 NUEVA FUNCIÓN: CONTADOR DE INCIDENCIAS POR ESTADO
+    function contarIncidenciasPorEstado() {
+        const counts = {};
+        // Inicializar los contadores para todos los estados definidos a 0
+        ESTADOS.forEach(estado => {
+            counts[estado] = 0;
+        });
+
+        INCIDENCIAS.forEach(incidencia => {
+            // Incrementar el contador si el estado de la incidencia está en la lista de estados definidos
+            if (counts.hasOwnProperty(incidencia.estado)) {
+                counts[incidencia.estado]++;
+            }
+        });
+        return counts;
+    }
+    // 🚀 FIN NUEVA FUNCIÓN
+
+    // ===================================================================================
+    // 5. MANEJO DE LA INTERFAZ (RENDERIZADO, FILTROS, EVENTOS)
+    // ===================================================================================
+
+    // 🚩 FUNCIÓN DEL BOTÓN DE EDICIÓN DE CERRADAS
+    function toggleModificarCerradas() {
+        const btn = document.getElementById('btnToggleModificarCerradas');
+        
+        if (CAN_MODIFY_CERRADAS) {
+            CAN_MODIFY_CERRADAS = false;
+            btn.textContent = 'Habilitar Edición de Cerradas';
+            btn.classList.remove('active'); 
+            alert('Edición de incidencias cerradas DESHABILITADA.');
+        } else {
+            const key = prompt('Introduzca la clave para habilitar la edición de incidencias cerradas (Clave: 1712):');
+            
+            if (key === MASTER_KEY) {
+                CAN_MODIFY_CERRADAS = true;
+                btn.textContent = 'Deshabilitar Edición de Cerradas';
+                btn.classList.add('active'); 
+                alert('Edición de incidencias cerradas HABILITADA. Ahora puede modificar y guardar cambios en incidencias CERRADAS.');
+            } else {
+                alert('Clave incorrecta. La edición de incidencias cerradas NO ha sido habilitada.');
+                return;
+            }
+        }
+        aplicarFiltros(); 
+    }
+    
+    function updateToggleModificarCerradasButton() {
+        const btn = document.getElementById('btnToggleModificarCerradas');
+        if (CAN_MODIFY_CERRADAS) {
+            btn.textContent = 'Deshabilitar Edición de Cerradas';
+            btn.classList.add('active');
+        } else {
+            btn.textContent = 'Habilitar Edición de Cerradas';
+            btn.classList.remove('active');
+        }
+    }
+
+
+    // --- Funciones Mantenimiento ---
+   function renderizarPanelesMantenimiento() {
+    const content = document.getElementById('mantenimientoContent');
+    content.innerHTML = '';
+    const catalogs = [
+        { name: 'Tiendas', variable: 'TIENDAS', panelClass: 'catalog-panel' },
+        { name: 'Usuarios', variable: 'USUARIOS', panelClass: 'catalog-panel' },
+        { name: 'Tipos', variable: 'TIPOS', panelClass: 'catalog-panel' },
+        { name: 'Estados', variable: 'ESTADOS', panelClass: 'catalog-panel' },
+        // 🚀 NUEVO PANEL DE PROCEDIMIENTOS (Usa una clase diferente para permitir más ancho si es necesario)
+        { name: 'Procedimientos (Guías)', variable: 'PROCEDIMIENTOS', panelClass: 'catalog-panel-procedimientos' }
+    ];
+
+    catalogs.forEach(cat => {
+        const panel = document.createElement('div');
+        panel.className = cat.panelClass;
+
+        const list = getCatalog(cat.variable) || [];
+        
+        // Lógica de Procedimientos (Necesita un campo adicional para el contenido)
+        if (cat.variable === 'PROCEDIMIENTOS') {
+            const itemsHTML = list.map(item => {
+                const escapedNombre = item.nombre.replace(/'/g, "\\'").replace(/"/g, "&quot;");
+                // Usamos un textarea para mostrar y editar el contenido
+                return `<div class="catalog-item" style="flex-direction: column; align-items: flex-start;">
+                    <label style="font-weight: normal; margin: 0; padding-top: 5px;">Título:</label>
+                    <input type="text" value="${item.nombre}" onchange="window.updateProcedimiento('${item.nombre}', this.value, null)">
+                    <label style="font-weight: normal; margin: 5px 0 0 0;">Contenido (Soporta HTML, imágenes y enlaces):</label>
+                    <textarea rows="4" style="width: 100%;" onchange="window.updateProcedimiento('${item.nombre}', null, this.value)">${item.contenido}</textarea>
+                    <button class="btn-delete" style="align-self: flex-end; margin-top: 5px;" onclick="window.deleteProcedimiento('${escapedNombre}')">Eliminar Guía</button>
+                </div>`;
+            }).join('');
+            
+            panel.innerHTML = `
+                <h4>${cat.name}</h4>
+                <div id="list-${cat.variable}" class="catalog-list" style="max-height: 350px;">${itemsHTML}</div>
+                <div class="catalog-add" style="flex-direction: column;">
+                    <input type="text" id="input-nombre-${cat.variable}" placeholder="Título del nuevo procedimiento..." required>
+                    <textarea id="input-contenido-${cat.variable}" rows="4" placeholder="Contenido de la guía (pasos, HTML, enlaces, imágenes)..." required></textarea>
+                    <button onclick="window.addProcedimiento()">Añadir Procedimiento</button>
+                </div>
+            `;
+            
+        } else {
+            // Lógica para catálogos simples (Tiendas, Usuarios, etc.)
+            const itemsHTML = list.map(item => {
+                const escapedItem = item.replace(/'/g, "\\'").replace(/"/g, "&quot;");
+                return `<div class="catalog-item">
+                    <input type="text" value="${item}" onchange="window.updateItem('${cat.variable}', '${escapedItem}', this.value)">
+                    <button class="btn-delete" onclick="window.deleteItem('${cat.variable}', '${escapedItem}')">X</button>
+                </div>`;
+            }).join('');
+
+            panel.innerHTML = `
+                <h4>${cat.name}</h4>
+                <div id="list-${cat.variable}" class="catalog-list">${itemsHTML}</div>
+                <div class="catalog-add">
+                    <input type="text" id="input-${cat.variable}" placeholder="Añadir nuevo...">
+                    <button onclick="window.addItem('${cat.variable}')">Añadir</button>
+                </div>
+            `;
+        }
+        
+        content.appendChild(panel);
+    });
+}
+
+
+    function mostrarDialogoMantenimiento() {
+        renderizarPanelesMantenimiento();
+        document.getElementById('mantenimientoModal').style.display = 'block';
+    }
+    window.mostrarDialogoMantenimiento = mostrarDialogoMantenimiento;
+
+    // --------------------------------------------------------------------------
+
+    function conectarEventos() {
+        document.getElementById('btnNuevaIncidencia').addEventListener('click', mostrarDialogoNueva);
+        document.getElementById('nuevaForm').addEventListener('submit', guardarNuevaIncidencia);
+        document.getElementById('modificarForm').addEventListener('submit', guardarModificacion);
+        
+        document.getElementById('btnMantenimientoCatalogos').addEventListener('click', function() {
+            window.mostrarDialogoMantenimiento();
+        });
+        
+        // 🚀 CONECTAR EL NUEVO BOTÓN PRINCIPAL
+        document.getElementById('btnProcedimientos').addEventListener('click', window.mostrarProcedimientosModal);
+
+        ['filterTienda', 'filterUsuario', 'filterTipo'].forEach(id => { 
+            document.getElementById(id).addEventListener('change', aplicarFiltros);
+        });
+        
+        document.getElementById('btnExportImport').addEventListener('click', () => {
+            document.getElementById('exportImportModal').style.display = 'block';
+        });
+
+        document.getElementById('btnImprimir').addEventListener('click', imprimirListado);
+        
+        document.getElementById('btnToggleModificarCerradas').addEventListener('click', toggleModificarCerradas);
+    }
+
+    function crearOpciones(selectId, lista, defaultText, isRequired = false) {
+        const select = document.getElementById(selectId);
+        if (!select) return; 
+
+        select.innerHTML = '';
+        if (!isRequired) {
+            select.innerHTML = `<option value="">${defaultText}</option>`;
+        }
+        lista.forEach(item => {
+            const option = document.createElement('option');
+            option.value = item;
+            option.textContent = item;
+            select.appendChild(option);
+        });
+    }
+
+    function cargarOpcionesFiltro() {
+        crearOpciones('filterTienda', TIENDAS, 'Todas las tiendas');
+        crearOpciones('filterUsuario', USUARIOS, 'Todos los usuarios');
+        crearOpciones('filterTipo', TIPOS, 'Todos los tipos');
+        
+        const estadoContainer = document.getElementById('filterEstadoCheckboxes');
+        estadoContainer.innerHTML = ''; 
+        
+        // 🚀 MODIFICACIÓN: Obtener los contadores de estado
+        const estadoCounts = contarIncidenciasPorEstado();
+        
+        ESTADOS.forEach(estado => {
+            const count = estadoCounts[estado] || 0; // Obtener el contador, por defecto 0
+            const label = document.createElement('label');
+            // 🚀 MODIFICACIÓN: Incluir el contador en el texto del label
+            label.innerHTML = `<input type="checkbox" name="estadoFilter" value="${estado}" checked> ${estado} (${count})`;
+            estadoContainer.appendChild(label);
+        });
+        
+        estadoContainer.addEventListener('change', aplicarFiltros);
+
+        console.log("⚙️ Opciones de filtros cargadas.");
+    }
+
+    function renderizarTabla(datos) {
+        INCIDENCIAS_FILTRADAS = datos; 
+        const tbody = document.getElementById('incidenciasTable').querySelector('tbody');
+        tbody.innerHTML = '';
+        if (!datos || datos.length === 0) {
+            const row = tbody.insertRow();
+            const cell = row.insertCell();
+            cell.colSpan = 9; 
+            cell.textContent = "No hay incidencias que coincidan con los filtros seleccionados.";
+            cell.style.textAlign = "center";
+        } else {
+            datos.forEach(incidencia => {
+                const estadoClass = `estado-${incidencia.estado.replace(/\s/g, '-').toUpperCase()}`; 
+                const row = tbody.insertRow();
+                row.className = estadoClass;
+                row.insertCell().textContent = incidencia.numIncidencia; 
+                row.insertCell().textContent = incidencia.tienda;
+                row.insertCell().textContent = incidencia.usuario;
+                row.insertCell().textContent = incidencia.tipo;
+                row.insertCell().textContent = incidencia.asunto.length > 25
+                    ? incidencia.asunto.slice(0, 25) + "..."
+                    : incidencia.asunto;
+                row.insertCell().textContent = incidencia.descripcion.length > 50
+                    ? incidencia.descripcion.slice(0, 50) + "..."
+                    : incidencia.descripcion;
+                row.insertCell().textContent = incidencia.estado;
+                row.insertCell().textContent = incidencia.fechaModificacion;
+                const accionesCell = row.insertCell();
+                accionesCell.className = 'acciones';
+                const indexGlobal = INCIDENCIAS.findIndex(i => i.id === incidencia.id); 
+                
+                const estadoCerrada = ESTADOS.find(e => e.toUpperCase() === 'CERRADA') || 'CERRADA';
+                const esCerrada = incidencia.estado === estadoCerrada;
+                const shouldBeDisabled = esCerrada && !CAN_MODIFY_CERRADAS; 
+
+                accionesCell.innerHTML = `
+                    <button class="modificar" onclick="window.mostrarDialogoModificar(${indexGlobal})" ${shouldBeDisabled ? 'disabled' : ''}>Modificar</button>
+                    <button class="eliminar" onclick="window.eliminarIncidencia(${indexGlobal})">Eliminar</button>
+                `;
+            });
+        }
+        console.log(`🎨 Tabla renderizada con ${datos.length} filas.`);
+        conectarMenuContextual();
+    }
+
+ function aplicarFiltros() {
+    const estadosSeleccionados = Array.from(document.querySelectorAll('#filterEstadoCheckboxes input[type="checkbox"]:checked')).map(cb => cb.value);
+
+    const filtros = {
+        tienda: document.getElementById('filterTienda').value,
+        usuario: document.getElementById('filterUsuario').value,
+        tipo: document.getElementById('filterTipo').value,
+        estado: estadosSeleccionados 
+    };
+
+    const datosFiltrados = INCIDENCIAS.filter(inc =>
+        (!filtros.tienda || inc.tienda === filtros.tienda) &&
+        (!filtros.usuario || inc.usuario === filtros.usuario) &&
+        (!filtros.tipo || inc.tipo === filtros.tipo) &&
+        (!filtros.estado.length || filtros.estado.includes(inc.estado))
+    );
+
+    renderizarTabla(datosFiltrados);
+}
+
+
+    // ===================================================================================
+    // 6. LÓGICA DE DIÁLOGOS (NUEVO, MODIFICAR, PROCEDIMIENTOS)
+    // ===================================================================================
+    function mostrarDialogoNueva() {
+        crearOpciones('nuevaTienda', TIENDAS, '', true);
+        crearOpciones('nuevaTipo', TIPOS, '', true);
+        crearOpciones('nuevaUsuario', USUARIOS, '', true);
+        document.getElementById('nuevaForm').reset();
+        document.getElementById('nuevaModal').style.display = 'block';
+    }
+
+    function guardarNuevaIncidencia(event) {
+        event.preventDefault();
+        const nueva = {
+            tienda: document.getElementById('nuevaTienda').value,
+            usuario: document.getElementById('nuevaUsuario').value,
+            tipo: document.getElementById('nuevaTipo').value,
+            asunto: document.getElementById('nuevaAsunto').value.trim(), 
+            descripcion: document.getElementById('nuevaDescripcion').value.trim()
+        };
+        if (nueva.tienda && nueva.usuario && nueva.tipo && nueva.asunto && nueva.descripcion) {
+            INCIDENCIAS.unshift(crearIncidencia(nueva.tienda, nueva.usuario, nueva.tipo, nueva.asunto, nueva.descripcion)); 
+            guardarDatos();
+            // 🚀 LLAMAR A CARGAR OPCIONES DE FILTRO PARA ACTUALIZAR CONTADORES
+            cargarOpcionesFiltro();
+            aplicarFiltros();
+            document.getElementById('nuevaModal').style.display = 'none';
+        } else {
+            alert('Por favor, complete todos los campos.');
+        }
+    }
+
+    window.eliminarIncidencia = (index) => {
+        if (confirm("¿Está seguro de que desea eliminar esta incidencia? Esta acción no se puede deshacer.")) {
+            if (index >= 0 && index < INCIDENCIAS.length) {
+                INCIDENCIAS.splice(index, 1);
+                guardarDatos();
+                // 🚀 LLAMAR A CARGAR OPCIONES DE FILTRO PARA ACTUALIZAR CONTADORES
+                cargarOpcionesFiltro();
+                aplicarFiltros();
+            } else {
+                 console.error("Índice de incidencia inválido para eliminar:", index);
+            }
+        }
+    };
+
+   window.mostrarDialogoModificar = (index) => {
+    const incidencia = INCIDENCIAS[index];
+    if (!incidencia) return;
+
+    crearOpciones('modalTienda', TIENDAS, '', true);
+    crearOpciones('modalTipo', TIPOS, '', true);
+    document.getElementById('modalTienda').value = incidencia.tienda;
+    document.getElementById('modalTipo').value = incidencia.tipo;
+
+    crearOpciones('modalEstado', ESTADOS, '', true);
+    crearOpciones('modalUsuario', USUARIOS, '', true);
+    document.getElementById('modalIndex').value = index;
+    document.getElementById('modalEstado').value = incidencia.estado;
+    document.getElementById('modalUsuario').value = incidencia.usuario;
+    document.getElementById('modalAsunto').value = incidencia.asunto || '';
+    document.getElementById('modalDescripcion').value = incidencia.descripcion;
+    
+    document.getElementById('modalDatosIniciales').innerHTML = `Nº: <strong>${incidencia.numIncidencia}</strong> | Tienda: <strong>${incidencia.tienda}</strong> | Tipo: <strong>${incidencia.tipo}</strong> | Creada: <strong>${incidencia.fechaCreacion}</strong>`;
+
+    const estadoCerrada = ESTADOS.find(e => e.toUpperCase() === 'CERRADA') || 'CERRADA';
+    const esCerrada = incidencia.estado === estadoCerrada;
+    const bloqueado = esCerrada && !CAN_MODIFY_CERRADAS; 
+    
+    document.getElementById('modalTienda').disabled = bloqueado; 
+    document.getElementById('modalTipo').disabled = bloqueado;   
+    document.getElementById('modalEstado').disabled = bloqueado;
+    document.getElementById('modalUsuario').disabled = bloqueado;
+    document.getElementById('modalAsunto').disabled = bloqueado; 
+    document.getElementById('modalDescripcion').disabled = bloqueado;
+
+    const guardarBtn = document.querySelector('#modificarForm button[type="submit"]');
+    guardarBtn.disabled = bloqueado;
+
+    document.getElementById('modificarModal').style.display = 'block';
+};
+
+
+    function guardarModificacion(event) {
+        event.preventDefault();
+        const index = parseInt(document.getElementById('modalIndex').value);
+        const incidencia = INCIDENCIAS[index];
+        if (!incidencia) return;
+        
+        const estadoCerrada = ESTADOS.find(e => e.toUpperCase() === 'CERRADA') || 'CERRADA';
+        if (incidencia.estado === estadoCerrada && !CAN_MODIFY_CERRADAS) {
+             alert('No se pueden guardar cambios en una incidencia CERRADA a menos que se habilite la edición maestra.');
+             document.getElementById('modificarModal').style.display = 'none';
+             return;
+        }
+
+        const cambios = {
+            tienda: document.getElementById('modalTienda').value, 
+            tipo: document.getElementById('modalTipo').value,     
+            estado: document.getElementById('modalEstado').value,
+            usuario: document.getElementById('modalUsuario').value,
+            asunto: document.getElementById('modalAsunto').value.trim(), 
+            descripcion: document.getElementById('modalDescripcion').value.trim()
+        };
+        
+        registrarCambio(incidencia, 'Tienda', incidencia.tienda, cambios.tienda); 
+        registrarCambio(incidencia, 'Tipo', incidencia.tipo, cambios.tipo);       
+        registrarCambio(incidencia, 'Estado', incidencia.estado, cambios.estado);
+        registrarCambio(incidencia, 'Usuario', incidencia.usuario, cambios.usuario);
+        registrarCambio(incidencia, 'Asunto', incidencia.asunto, cambios.asunto);
+        registrarCambio(incidencia, 'Descripción', incidencia.descripcion, cambios.descripcion);
+        
+        Object.assign(incidencia, cambios); 
+        incidencia.fechaModificacion = new Date().toLocaleString();
+        
+        guardarDatos();
+        document.getElementById('modificarModal').style.display = 'none';
+        // 🚀 LLAMAR A CARGAR OPCIONES DE FILTRO PARA ACTUALIZAR CONTADORES
+        cargarOpcionesFiltro();
+        aplicarFiltros();
+    }
+    
+    // ===================================================================================
+    // 7. LÓGICA DE PROCEDIMIENTOS (NUEVO)
+    // ===================================================================================
+
+    // 🚀 Muestra el modal de procedimientos
+    window.mostrarProcedimientosModal = () => {
+        const listaHtml = document.getElementById('procedimientosList');
+        const viewer = document.getElementById('procedimientoViewer');
+        
+        // Limpiar
+        listaHtml.innerHTML = '';
+        viewer.innerHTML = '<h4>Seleccione un procedimiento de la lista.</h4><p>Aquí se mostrará el contenido detallado de la guía de solución. **Ahora soporta contenido HTML, imágenes y enlaces**.</p>';
+
+        if (PROCEDIMIENTOS.length === 0) {
+            listaHtml.innerHTML = '<p style="padding: 10px;">No hay procedimientos guardados.</p>';
+        } else {
+            const ul = document.createElement('ul');
+            PROCEDIMIENTOS.forEach(proc => {
+                const li = document.createElement('li');
+                li.textContent = proc.nombre;
+                // Usamos el índice para identificarlo, ya que el nombre puede ser editado
+                const index = PROCEDIMIENTOS.indexOf(proc); 
+                li.onclick = () => window.mostrarContenidoProcedimiento(index);
+                ul.appendChild(li);
+            });
+            listaHtml.appendChild(ul);
+        }
+
+        document.getElementById('procedimientosModal').style.display = 'block';
+    }
+
+    // 🚀 Muestra el contenido del procedimiento seleccionado
+    window.mostrarContenidoProcedimiento = (index) => {
+        const proc = PROCEDIMIENTOS[index];
+        const viewer = document.getElementById('procedimientoViewer');
+        
+        // Desmarcar todos y marcar el seleccionado (para estilos visuales)
+        document.querySelectorAll('#procedimientosList li').forEach((li, idx) => {
+            li.classList.toggle('selected', idx === index);
+        });
+
+        // 🚨 CAMBIO CLAVE: Usamos innerHTML en un div normal (no <pre>) para renderizar HTML (imágenes, enlaces)
+        viewer.innerHTML = `
+            <h4>${proc.nombre}</h4>
+            <div style="font-size: 1em;">${proc.contenido}</div>
+        `;
+    }
+
+    // --- Funciones de Mantenimiento de Catálogos ---
+
+window.addItem = (variableName) => {
+    const input = document.getElementById(`input-${variableName}`);
+    const newItem = input.value.trim();
+    const list = getCatalog(variableName);
+    if (!newItem) return;
+    if (list.map(i => i.toLowerCase()).includes(newItem.toLowerCase())) { 
+        alert('Este elemento ya existe.');
+        return;
+    }
+    const newList = [...list, newItem];
+    setCatalog(variableName, newList);
+    input.value = '';
+    guardarCatalogos();
+    cargarOpcionesFiltro();
+    renderizarPanelesMantenimiento();
+};
+
+window.updateItem = (variableName, oldItem, newItem) => {
+    newItem = newItem.trim();
+    const list = getCatalog(variableName);
+    const index = list.indexOf(oldItem);
+    if (index === -1 || !newItem || oldItem === newItem) {
+        renderizarPanelesMantenimiento();
+        return;
+    }
+    if (list.filter((_, idx) => idx !== index).map(i => i.toLowerCase()).includes(newItem.toLowerCase())) { 
+        alert(`Error: "${newItem}" ya existe.`);
+        renderizarPanelesMantenimiento();
+        return;
+    }
+
+    const propMap = { TIENDAS: 'tienda', USUARIOS: 'usuario', TIPOS: 'tipo', ESTADOS: 'estado' };
+    const prop = propMap[variableName];
+    INCIDENCIAS.forEach(inc => { 
+        if (inc[prop] === oldItem) {
+            registrarCambio(inc, variableName.slice(0,-1), oldItem, newItem); 
+            inc[prop] = newItem; 
+        }
+    });
+
+    const newList = [...list];
+    newList[index] = newItem;
+    setCatalog(variableName, newList);
+
+    guardarCatalogos();
+    guardarDatos(); 
+    cargarOpcionesFiltro();
+    aplicarFiltros();
+    renderizarPanelesMantenimiento();
+};
+
+window.deleteItem = (variableName, itemToDelete) => {
+    const list = getCatalog(variableName);
+    const propMap = { TIENDAS: 'tienda', USUARIOS: 'usuario', TIPOS: 'tipo', ESTADOS: 'estado' };
+    const prop = propMap[variableName];
+    const inUse = INCIDENCIAS.some(inc => inc[prop] === itemToDelete);
+
+    let message = `¿Está seguro de eliminar "${itemToDelete}"?`;
+    if (inUse) {
+        message += `\n\nATENCIÓN: Este elemento está en uso. Las incidencias existentes mantendrán el valor "${itemToDelete}", pero ya no será seleccionable para nuevas/modificaciones.`;
+    }
+    if (!confirm(message)) return;
+
+    const index = list.indexOf(itemToDelete);
+    if (index > -1) {
+        const newList = [...list];
+        newList.splice(index, 1);
+        setCatalog(variableName, newList);
+        guardarCatalogos();
+        cargarOpcionesFiltro();
+        renderizarPanelesMantenimiento();
+        aplicarFiltros();
+    }
+};
+
+// 🚀 LÓGICA DE MANTENIMIENTO PARA PROCEDIMIENTOS (AÑADIR)
+window.addProcedimiento = () => {
+    const nombreInput = document.getElementById('input-nombre-PROCEDIMIENTOS');
+    const contenidoInput = document.getElementById('input-contenido-PROCEDIMIENTOS');
+    const nombre = nombreInput.value.trim();
+    const contenido = contenidoInput.value; // No hacer trim para conservar el formato HTML
+    
+    if (!nombre || !contenido) {
+        alert('Debe completar el Título y el Contenido del procedimiento.');
+        return;
+    }
+    
+    // Comprobar duplicados por nombre
+    if (PROCEDIMIENTOS.some(p => p.nombre.toLowerCase() === nombre.toLowerCase())) {
+        alert('Ya existe un procedimiento con ese título.');
+        return;
+    }
+    
+    PROCEDIMIENTOS.push({ nombre, contenido });
+    
+    nombreInput.value = '';
+    contenidoInput.value = '';
+    guardarCatalogos();
+    renderizarPanelesMantenimiento(); // Recarga la vista de mantenimiento
+}
+
+// 🚀 LÓGICA DE MANTENIMIENTO PARA PROCEDIMIENTOS (ACTUALIZAR)
+window.updateProcedimiento = (oldNombre, newNombre, newContenido) => {
+    const index = PROCEDIMIENTOS.findIndex(p => p.nombre === oldNombre);
+    if (index === -1) return;
+
+    // Si solo se pasa el contenido, o el nombre es nulo/igual
+    if (newNombre === null || newNombre.trim() === oldNombre) {
+        if (newContenido !== null) {
+            PROCEDIMIENTOS[index].contenido = newContenido;
+        }
+    } else {
+        // Se intenta actualizar el nombre. Comprobar duplicados.
+        newNombre = newNombre.trim();
+        if (PROCEDIMIENTOS.filter((_, idx) => idx !== index).some(p => p.nombre.toLowerCase() === newNombre.toLowerCase())) {
+            alert(`Error: El nombre "${newNombre}" ya existe.`);
+            // Forzar recarga del panel para revertir el valor incorrecto en el input
+            renderizarPanelesMantenimiento();
+            return;
+        }
+        PROCEDIMIENTOS[index].nombre = newNombre;
+        // Si se actualiza el nombre, el contenido debe guardarse también si se pasó
+        if (newContenido !== null) {
+            PROCEDIMIENTOS[index].contenido = newContenido;
+        }
+    }
+
+    guardarCatalogos();
+    // La recarga del panel es necesaria para que el "oldNombre" de la función onchange se actualice si se cambió el nombre.
+    renderizarPanelesMantenimiento(); 
+}
+
+// 🚀 LÓGICA DE MANTENIMIENTO PARA PROCEDIMIENTOS (ELIMINAR)
+window.deleteProcedimiento = (nombreToDelete) => {
+    if (!confirm(`¿Está seguro de eliminar el procedimiento: "${nombreToDelete}"?`)) return;
+
+    const index = PROCEDIMIENTOS.findIndex(p => p.nombre === nombreToDelete);
+    if (index > -1) {
+        PROCEDIMIENTOS.splice(index, 1);
+        guardarCatalogos();
+        renderizarPanelesMantenimiento();
+    }
+}
+
+
+function exportData(localStorageKey, fileName) {
+    const data = localStorage.getItem(localStorageKey);
+    if (!data) {
+        alert('No hay datos para exportar.');
+        return;
+    }
+    const exportObj = {};
+    exportObj[localStorageKey] = JSON.parse(data); 
+
+    const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+
+function importData() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.onchange = e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            try {
+                const data = JSON.parse(reader.result);
+                let imported = false;
+                if (data['gestor_incidencias_v1']) {
+                    localStorage.setItem('gestor_incidencias_v1', JSON.stringify(data['gestor_incidencias_v1']));
+                    imported = true;
+                }
+                // 🚀 Incluir la importación de PROCEDIMIENTOS
+                if (data['gestor_catalogos_v1']) {
+                    localStorage.setItem('gestor_catalogos_v1', JSON.stringify(data['gestor_catalogos_v1']));
+                    imported = true;
+                }
+                
+                if (imported) {
+                    alert('Datos importados correctamente. La página se recargará.');
+                    location.reload();
+                } else {
+                    alert('Error al importar: el archivo no contiene las claves de datos esperadas.');
+                }
+            } catch (err) {
+                alert('Error al importar: archivo inválido.');
+                console.error(err);
+            }
+        };
+        reader.readAsText(file);
+    };
+    input.click();
+}
+
+function imprimirListado() {
+    const datosAImprimir = INCIDENCIAS_FILTRADAS; 
+
+    const printWindow = window.open('', '', 'width=1200,height=800');
+    let html = `<html><head><title>Listado de Incidencias</title>
+        <style>
+            body { font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f9; }
+            h2 { color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.85em; }
+            th, td { padding: 10px; border: 1px solid #ddd; text-align: left; }
+            th { background-color: #1D5D9B; color: white; }
+            .estado-ABIERTA { background-color: #ffcccc !important; }
+            .estado-EN-PROGRESO { background-color: #ffffcc !important; }
+            .estado-CERRADA { background-color: #ccffcc !important; }
+        </style>
+    </head><body>`;
+
+    html += `<h2>Listado de Incidencias Filtrado</h2>`;
+    html += `<table><thead><tr>
+        <th>Nº Incidencia</th><th>Tienda</th><th>Usuario</th><th>Tipo</th><th>Asunto</th><th>Descripción</th><th>Estado</th><th>Fecha Modificación</th>
+    </tr></thead><tbody>`;
+
+    if(datosAImprimir.length === 0){
+        html += `<tr><td colspan="8" style="text-align:center;">No hay incidencias que coincidan con los filtros</td></tr>`; 
+    } else {
+        datosAImprimir.forEach(inc => {
+            const estadoClass = `estado-${inc.estado.replace(/\s/g,'-').toUpperCase()}`;
+            const asuntoCorto = inc.asunto.length > 25 ? inc.asunto.slice(0,25)+'...' : inc.asunto; 
+            const descripcionCorta = inc.descripcion.length > 50 ? inc.descripcion.slice(0,50)+'...' : inc.descripcion;
+            html += `<tr class="${estadoClass}">
+                <td>${inc.numIncidencia}</td>
+                <td>${inc.tienda}</td>
+                <td>${inc.usuario}</td>
+                <td>${inc.tipo}</td>
+                <td>${asuntoCorto}</td> 
+                <td>${descripcionCorta}</td>
+                <td>${inc.estado}</td>
+                <td>${inc.fechaModificacion}</td>
+            </tr>`;
+        });
+    }
+
+    html += `</tbody></table></body></html>`;
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.print();
+}
+
+// ==========================
+// CLIC DERECHO SOBRE FILA
+// ==========================
+function conectarMenuContextual() {
+    const tbody = document.querySelector('#incidenciasTable tbody');
+    tbody.querySelectorAll('tr').forEach(row => {
+        row.removeEventListener('contextmenu', handleContextMenu); 
+    });
+
+    tbody.querySelectorAll('tr').forEach((row, idx) => {
+        if (row.cells.length > 1) { 
+            row.addEventListener('contextmenu', (e) => handleContextMenu(e, idx));
+        }
+    });
+}
+
+function handleContextMenu(e, index) {
+    e.preventDefault(); 
+    mostrarMenuContextual(e.pageX, e.pageY, index);
+}
+
+function mostrarMenuContextual(x, y, index) {
+    const menu = document.getElementById('contextMenu');
+    menu.style.top = y + 'px';
+    menu.style.left = x + 'px';
+    menu.style.display = 'block';
+
+    const verHistorial = document.getElementById('verHistorial');
+    verHistorial.onclick = () => {
+        menu.style.display = 'none';
+        mostrarHistorial(index); 
+    };
+}
+
+document.addEventListener('click', () => {
+    document.getElementById('contextMenu').style.display = 'none';
+});
+
+// ==========================
+// MODAL HISTORIAL
+// ==========================
+function mostrarHistorial(indexFiltrado) {
+    const incidencia = INCIDENCIAS_FILTRADAS[indexFiltrado]; 
+    if(!incidencia) return;
+    const contenido = incidencia.historial.map(h => `${h.fecha} [${h.accion}]: ${h.detalles}`).join('\n');
+    document.getElementById('historialContenido').textContent = contenido;
+    document.getElementById('historialModal').style.display = 'block';
+}
+
+
+// Hacemos las funciones globales que se llaman desde el HTML (onclick)
+window.exportData = exportData;
+window.importData = importData;
+window.addItem = addItem;
+window.updateItem = updateItem;
+window.deleteItem = deleteItem;
+window.mostrarDialogoModificar = mostrarDialogoModificar; 
+
+// 🚀 Hacer las nuevas funciones de procedimientos globales
+window.addProcedimiento = addProcedimiento;
+window.updateProcedimiento = updateProcedimiento;
+window.deleteProcedimiento = deleteProcedimiento;
+window.mostrarProcedimientosModal = mostrarProcedimientosModal;
+window.mostrarContenidoProcedimiento = mostrarContenidoProcedimiento;
+
+
+</script>
+
+</body>
+</html>
